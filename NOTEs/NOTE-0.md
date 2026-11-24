@@ -131,3 +131,133 @@ if __name__ == "__main__":
 - **一次讀太多**：先看介面、再看範例、最後才進內部，由外往內。
 
 如果要我挑一個最重要的：**第 7 步的「獨立答案」**。它決定你驗證的是程式碼是否正確，還是只是一致。
+
+# 實操範例:
+好，你自己跑。從 `~/JOB` 開始，每步照順序貼，輸出看得懂再往下。
+
+**準備**
+```bash
+cd ~/JOB
+conda activate jobprep
+```
+
+**步驟 1–3：來歷、使用者、介面**
+```bash
+git log --oneline -- lab/mine/pinn_swe.py
+grep -rln "pinn_swe" --include=*.py --include=*.toml --include=*.md .
+grep -nE "^(class|def) " lab/mine/pinn_swe.py
+grep -nE "^(import|from) " lab/mine/pinn_swe.py
+```
+預期：1 條 commit、約 10 個引用檔、2 個介面（`Net`、`residual`）、1 個 import（`torch`）。
+
+**步驟 4：別人怎麼呼叫它**
+```bash
+grep -n "pinn_swe\." lab/tools/pinn_run.py
+grep -n "pinn_swe\." lab/checks/test_c38.py lab/checks/test_c44.py
+```
+預期：看到 `train`、`causal_weights`、`residual_damped`，你的檔案裡還沒有這些，是後面的卡要補的。
+
+步驟 4 的兩行指令都是 `grep`（在檔案裡搜尋文字），拆開來看：
+
+```bash
+grep -n "pinn_swe\." lab/tools/pinn_run.py
+```
+
+| 部分 | 意思 |
+|---|---|
+| `grep` | 在檔案裡找符合的文字，印出那幾行 |
+| `-n` | 同時印出行號 |
+| `"pinn_swe\."` | 要找的文字。`\.` 的反斜線表示「真的是一個句點」，因為 `.` 在搜尋語法裡本來代表「任何字元」 |
+| `lab/tools/pinn_run.py` | 在這個檔案裡找 |
+
+所以這行的意思是：**找出 `pinn_run.py` 裡，所有寫了 `pinn_swe.` 開頭的行**。
+
+為什麼找 `pinn_swe.` 而不是 `pinn_swe`？因為 Python 呼叫別人的零件時寫成 `pinn_swe.某函式(...)`，後面接著句點的行，才是「真的在使用它」的地方。只找 `pinn_swe` 還會撈到 `import pinn_swe` 這種行。
+
+第二行：
+```bash
+grep -n "pinn_swe\." lab/checks/test_c38.py lab/checks/test_c44.py
+```
+和上面一樣，只是**同時搜兩個檔案**，輸出每行前面會多一個檔名，讓你分得出是哪個檔案。
+
+**這一步的目的**：不讀別人的程式碼，只看他們呼叫了你檔案的哪些功能。例如：
+
+```
+pinn_run.py:47:    net, hist = pinn_swe.train(**kw)
+```
+意思是：`pinn_run.py` 第 47 行用了 `pinn_swe.train`，但你的檔案現在沒有 `train`。所以你知道這個零件庫還有東西沒做。
+
+**步驟 5：跑起來**
+
+先開 Python，讓它找得到檔案：
+```bash
+PYTHONPATH=lab/mine python
+```
+
+進去後：
+```python
+import torch, pinn_swe
+net = pinn_swe.Net()
+print([tuple(p.shape) for p in net.parameters()])
+out = net(torch.rand(5, 2))
+print(out.shape, torch.isnan(out).any())
+```
+
+預期：5 組 (權重, 偏差) 的形狀，其中 (32, 32) 出現 **3 次**；輸出 `(5, 2)`，沒有 NaN。結束用 `exit()`。
+
+步驟 5 只想做一件事：**把 `Net` 造出來，看它吐出什麼**。和步驟 4 一樣是看，不是判斷對錯。我上一則寫得太像咒語了，拆開講。
+
+**為什麼要這樣做**：你寫了 `Net`，但到現在都只看過「測試通過」，沒親眼看過它長什麼樣、輸出什麼。步驟 5 就是讓你看。
+
+**逐行意思**
+```python
+import torch, pinn_swe          # 載入 PyTorch 和你的檔案
+net = pinn_swe.Net()            # 造一個網路（用預設 width=32, depth=3）
+print([tuple(p.shape) for p in net.parameters()])
+                                # 印出網路裡每組權重的形狀
+out = net(torch.rand(5, 2))     # 隨便給 5 組 (t, x)，算輸出
+print(out.shape, torch.isnan(out).any())
+                                # 輸出形狀；有沒有 NaN（壞掉的數字）
+```
+
+**你看到的會是**
+- 第一行：一串形狀，每一組代表一層的權重或偏差。有 3 個 `(32, 32)`，就是中間三層。
+- 第二行：`torch.Size([5, 2]) tensor(False)`，意思是輸出 5 組、每組 2 個值 (η, u)，沒有 NaN。
+
+每一層有兩個小括號，分別是**權重**和**偏差**。
+
+**一層在做的事**：`y = W·x + b`
+
+| 括號 | 名稱 | 形狀的意思 |
+|---|---|---|
+| `(32, 2)` | 權重 W | 32 列、2 行，也就是（輸出數, 輸入數） |
+| `(32,)` | 偏差 b | 32 個數，每個輸出一個 |
+
+所以 `(32, 2), (32,)` 這一對，讀成：**這層吃 2 個輸入，吐 32 個輸出**。偏差的長度永遠等於輸出數。
+
+**`(32,)` 為什麼有個逗號**：Python 裡只有一個元素的元組要寫成 `(32,)`。它的意思是「一條長度 32 的向量」，只有一個維度。`(32, 32)` 是二維的方陣。
+
+**用這個規則讀全部**
+
+| 形狀 | 讀法 |
+|---|---|
+| `(32, 2)`, `(32,)` | 輸入 2 → 輸出 32（吃 [t, x]） |
+| `(32, 32)`, `(32,)` | 輸入 32 → 輸出 32（中間層，共 3 組） |
+| `(2, 32)`, `(2,)` | 輸入 32 → 輸出 2（吐出 [η, u]） |
+
+**有個小檢查**：相鄰兩層，前一層的「輸出數」必須等於後一層的「輸入數」。這裡 32→32→32→32→2 都接得起來。
+
+**數層數的方法**：看權重 W（二維的那些），偏差 b 不用數。W 一共有 5 個：1 個輸入層、3 個 (32, 32)、1 個輸出層。其中**頭尾兩個**是進出口，中間夾著 4 個「32 寬的層」，就是前面我說的 4 層。
+
+卡在哪一格，貼錯誤訊息給我。
+
+**步驟 6：測試**
+```bash
+pytest lab/checks/test_c35.py -v -o addopts=
+```
+預期：6 個 PASSED。
+
+**步驟 7：自己找缺口**
+
+數一下步驟 5 輸出裡 32 寬的層：第一層 (32, 2) 加上 3 個 (32, 32)，一共 4 層。再問自己：`depth=3` 是不是該是 3 層？
+
