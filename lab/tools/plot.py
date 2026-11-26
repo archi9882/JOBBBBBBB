@@ -1,4 +1,5 @@
 """畫 COMCOT 輸出：某一時刻的水面與最大水位。用法：python lab/tools/plot.py <run 目錄> [輸出時刻步數]"""
+import re
 import sys
 from pathlib import Path
 import numpy as np
@@ -56,6 +57,9 @@ def main(run, step=None):
     for a, im, t in ((ax[0], im0, f"water surface {snap.stem} (m)"), (ax[1], im1, "max water level (m)")):
         a.contour(x, y, h, levels=[0], colors="k", linewidths=0.8)
         a.set_title(t); geo_style(a, x, y); fig.colorbar(im, ax=a, shrink=0.85)
+        ctl = (run / "comcot.ctl").read_text()             # 星號：設定檔的 Epicenter Location
+        lat, lon = (float(re.search(rf"Epicenter Location: {k}.*:\s*([-\d.]+)", ctl)[1]) for k in ("Latitude", "Longitude"))
+        a.plot(lon, lat, "*", ms=14, mfc="red", mec="k")
     fig.tight_layout()
     out = run / "map.png"
     fig.savefig(out, dpi=110)
