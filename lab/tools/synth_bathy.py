@@ -1,7 +1,6 @@
 """合成地形（ETOPO 格式：經度 緯度 高程，海為負），給第一張卡用，不需要下載資料。"""
 import numpy as np
 
-
 def write(path, x0=116, x1=124, y0=16, y1=24, res_min=1.0):
     lon = np.arange(x0, x1 + 1e-9, res_min / 60)
     lat = np.arange(y0, y1 + 1e-9, res_min / 60)
