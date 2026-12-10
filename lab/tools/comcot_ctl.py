@@ -21,13 +21,14 @@ def set_value(lines, key, value, start=0):
     raise KeyError(key)
 
 
-def write_ctl(path, *, run_time, save_every, fault, layer1, output=0):
+def write_ctl(path, *, run_time, save_every, fault, layer1, output=0, bc=0):
     """fault：dict(depth, length, width, slip, strike, dip, rake, lat, lon)，單位 m 與度。
     layer1：dict(x0, x1, y0, y1, dx_min, dt, bathy, nonlinear=False, manning=None)。"""
     L = TEMPLATE.read_text().splitlines()
     set_value(L, "Total run time", run_time)
     set_value(L, "Time interval to Save Data", save_every)
     set_value(L, "Output Zmax & TS", output)
+    set_value(L, "Specify BC", bc)                    # 0 開放、1 海綿層、2 牆
     set_value(L, "Faulting Option", 0)
     set_value(L, "Focal Depth", fault["depth"])
     set_value(L, "Length of source area", fault["length"])

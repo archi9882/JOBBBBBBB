@@ -35,7 +35,7 @@ def main(name):
         shutil.copy(BIN.parent / f, run / f)
     (run / "ts_location.dat").write_text("\n".join(f"{lon} {lat}" for lon, lat in c.get("gauges", [(120.3, 22.6)])) + "\n")
     comcot_ctl.write_ctl(run / "comcot.ctl", run_time=c["run_time"], save_every=c["save_every"],
-                         fault=c["fault"], layer1=c["layer1"])
+                         fault=c["fault"], layer1=c["layer1"], bc=c.get("bc", 0))
     t0 = time.time()
     r = subprocess.run([str(BIN)], cwd=run, capture_output=True, text=True)
     (run / "run.log").write_text(r.stdout + r.stderr)

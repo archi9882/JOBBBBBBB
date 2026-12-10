@@ -11,6 +11,13 @@ CASES = {
     "toy_slip10": dict(run_time=3600.0, save_every=600.0, fault={**TOY_FAULT, "slip": 10.0}, layer1=TOY_LAYER),
     # 卡 05：時間步放大
     "toy_dt30": dict(run_time=3600.0, save_every=600.0, fault=TOY_FAULT, layer1={**TOY_LAYER, "dt": 30.0}),
+    # 卡 05 拷問：網格 2 → 1 角分，Δt 仍設 30 秒（看 CR_CHECK 改成多少、計算量變幾倍）
+    "toy_dx1": dict(run_time=3600.0, save_every=600.0, fault=TOY_FAULT, layer1={**TOY_LAYER, "dx_min": 1.0, "dt": 30.0}),
+    # 卡 05 拷問：非線性方程，Δt 仍設 30 秒（看 CR_CHECK 用 Cr=0.35 還是 0.4）
+    "toy_nl": dict(run_time=3600.0, save_every=600.0, fault=TOY_FAULT, layer1={**TOY_LAYER, "dt": 30.0, "nonlinear": True}),
+    # 卡 05：開放邊界對照牆邊界（跑 2 小時讓波碰到邊界）
+    "toy_open2h": dict(run_time=7200.0, save_every=600.0, fault=TOY_FAULT, layer1=TOY_LAYER, bc=0),
+    "toy_wall2h": dict(run_time=7200.0, save_every=600.0, fault=TOY_FAULT, layer1=TOY_LAYER, bc=2),
 }
 
 # 卡 08：真實台灣地形（需要先完成同一張卡的 etopo_to_xyz，產生 lab/data/taiwan_1min.xyz）。台灣北端到 25.3N，所以北界放到 26N。
